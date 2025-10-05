@@ -1,0 +1,126 @@
+asyncapi: '3.0.0'
+info:
+  title: Orders EDA (CloudEvents over Kafka)
+  version: 1.1.0
+  description: >
+    App topics use CloudEvents (binary). CDC outbox uses CloudEvents (structured).
+    Fields marked with x-pii SHOULD be masked in logs and governed by data policies.
+tags:
+  - name: classification:restricted
+    description: Contains PII (see x-pii on schemas/properties)
+
+defaultContentType: application/json
+
+servers:
+  broker:
+    protocol: kafka
+    host: localhost:9092
+
+channels:
+  wm.orders.order_created.v1:
+    summary: App publishes CloudEvents (binary) for newly created orders
+    bindings:
+      kafka:
+        partitions: 3
+        topicConfiguration:
+          cleanup.policy: [delete]
+          retention.ms: 604800000
+    publish:
+      message:
+        $ref: '#/components/messages/OrderCreatedBinaryCE'
+
+  wm.orders.buy.v1:
+    summary: BUY orders routed by CESQL
+    subscribe:
+      message:
+        $ref: '#/components/messages/OrderCreatedBinaryCE'
+
+  wm.orders.sell.v1:
+    summary: SELL orders routed by CESQL
+    subscribe:
+      message:
+        $ref: '#/components/messages/OrderCreatedBinaryCE'
+
+  wm.orders.outbox.v1:
+    summary: CDC outbox emitted by Debezium as CloudEvents (structured JSON)
+    subscribe:
+      message:
+        name: DebeziumOutboxCloudEvent
+        headers:
+          type: object
+          properties:
+            content-type:
+              type: string
+              enum: ['application/cloudevents+json; charset=UTF-8']
+        payload:
+          allOf:
+            # CloudEvents JSON schema (top-level attributes like id/type/source)
+            - $ref: 'https://raw.githubusercontent.com/cloudevents/spec/v1.0.2/cloudevents/formats/cloudevents.json'
+            # Override 'data' with our domain schema
+            - type: object
+              properties:
+                data:
+                  $ref: '#/components/schemas/OrderCreated'
+
+components:
+  messages:
+    OrderCreatedBinaryCE:
+      name: OrderCreated
+      headers:
+        $ref: '#/components/schemas/CloudEventsHeadersKafkaBinary'
+      payload:
+        $ref: '#/components/schemas/OrderCreated'
+      bindings:
+        kafka:
+          key: { type: string, description: "orderId (partition key)" }
+
+  schemas:
+    # CE headers for Kafka binary mode (ce_* headers)
+    CloudEventsHeadersKafkaBinary:
+      type: object
+      required: [ce_id, ce_type, ce_source, ce_specversion]
+      properties:
+        ce_id:          { type: string }
+        ce_type:        { type: string }
+        ce_source:      { type: string }
+        ce_specversion: { type: string, enum: ["1.0"] }
+        ce_subject:     { type: string }
+        ce_time:        { type: string, format: date-time }
+        ce_dataschema:  { type: string, format: uri }
+
+    # Payload with PII flags (good practice: use vendor extension x-pii)
+    OrderCreated:
+      type: object
+      additionalProperties: false
+      required: [orderId, customerId, customerEmail, symbol, qty, side]
+      properties:
+        orderId:
+          type: string
+          description: Business key for partitioning
+        customerId:
+          type: string
+          description: Internal customer identifier
+          x-pii: direct
+        customerEmail:
+          type: string
+          format: email
+          description: Customer contact email
+          x-pii: direct
+        symbol:
+          type: string
+        qty:
+          type: integer
+          minimum: 1
+        side:
+          type: string
+          enum: [BUY, SELL]
+
+  examples:
+    OrderCreated-BUY:
+      value:
+        orderId: "ORD-abc12345"
+        customerId: "C-1122"
+        customerEmail: "alice@example.com"
+        symbol: "RY.TO"
+        qty: 100
+        side: "BUY"

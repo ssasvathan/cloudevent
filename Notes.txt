@@ -1,0 +1,14 @@
+#Creating Kafka topic
+docker exec -it kafka bash -lc "/opt/kafka/bin/kafka-topics.sh --create --topic orders --bootstrap-server localhost:9092 --partitions 3 --replication-factor 1"
+#Checking messages on topic
+docker exec -it kafka bash -lc "/opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic orders --from-beginning"
+
+#Registering schema in apicurio - powershell
+curl.exe -s -X POST "http://localhost:8081/apis/registry/v2/groups/orders/artifacts" `
+  -H "X-Registry-ArtifactId: order-created-v1" `
+  -H "X-Registry-ArtifactType: JSON" `
+  -H "Content-Type: application/json" `
+  --data-binary "@.\schemas\order-created-v1.json"
+#Jagger URL
+http://localhost:16686/
+
