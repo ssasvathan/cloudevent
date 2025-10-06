@@ -11,6 +11,8 @@ spring:
       value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
       auto-offset-reset: earliest
 
+
 # Path to your spec; override with ENV var ASYNCAPI_SPEC or --asyncapi.spec=...
 asyscapi:
   spec: C:/Users/Sas/workspace/cloudevent/spring-events/src/main/resources/asyncapi.yml
+order-topic: wm.orders.order_created.v1

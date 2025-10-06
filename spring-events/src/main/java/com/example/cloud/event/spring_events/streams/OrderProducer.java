@@ -33,13 +33,13 @@ public class OrderProducer {
   @Value("${spring.kafka.bootstrap-servers}")
   String bootstrap;
 
-  private String topic;
+  private String orderTopic;
 
   @PostConstruct
   public void init() throws ExecutionException, InterruptedException {
     AsyncApiSpec spec = AsyncApiSpec.load(asycApiSpec);
     // pick the first publish topic (here it's wm.orders.order_created.v1)
-    this.topic = spec.publishTopics().get(0);
+    this.orderTopic = spec.publishTopics().get(0);
 
     try (TopicBootstrapper tb = new TopicBootstrapper(bootstrap, spec)) {
       tb.ensureAllChannelsExist();
@@ -77,11 +77,15 @@ public class OrderProducer {
             .build();
 
         log.info("Publishing payload: " + payloadJson);
-        kafkaTemplate.send(topic, event);
+        this.publish(orderTopic, event);
       }
 
     } catch (Exception e) {
       throw e;
     }
+  }
+
+  public void publish(String topic, CloudEvent event) {
+    kafkaTemplate.send(topic, event);
   }
 }
